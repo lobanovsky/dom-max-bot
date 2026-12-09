@@ -1,0 +1,120 @@
+name: Сборка и деплой MAX-бота
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE_NAME: ghcr.io/lobanovsky/dom-max-bot
+
+jobs:
+  verify:
+    name: Проверка и сборка
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Проверить форматирование
+        run: test -z "$(gofmt -l .)"
+      - name: Vet
+        run: go vet ./...
+      - name: Сборка
+        run: go build ./cmd/maxbot
+
+  publish:
+    name: Публикация Docker-образа
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:sha-${{ github.sha }}
+            ${{ env.IMAGE_NAME }}:latest
+
+  deploy:
+    name: Деплой на Ubuntu
+    if: github.event_name == 'push' && vars.DOM_MAX_BOT_DEPLOY_ENABLED == 'true'
+    needs: publish
+    runs-on: ubuntu-latest
+    concurrency:
+      group: dom-max-bot-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - name: Подготовить конфигурацию
+        env:
+          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
+          MAX_WEBHOOK_SECRET: ${{ secrets.MAX_WEBHOOK_SECRET }}
+          BOT_INTERNAL_TOKEN: ${{ secrets.BOT_INTERNAL_TOKEN }}
+          BOT_BINDING_CODE: ${{ secrets.BOT_BINDING_CODE }}
+          IMAGE_TAG: sha-${{ github.sha }}
+        run: |
+          test -n "$MAX_BOT_TOKEN"
+          test -n "$MAX_WEBHOOK_SECRET"
+          test -n "$BOT_INTERNAL_TOKEN"
+          test -n "$BOT_BINDING_CODE"
+          umask 077
+          {
+            echo "MAX_BOT_TOKEN=$MAX_BOT_TOKEN"
+            echo "MAX_WEBHOOK_SECRET=$MAX_WEBHOOK_SECRET"
+            echo "BOT_INTERNAL_TOKEN=$BOT_INTERNAL_TOKEN"
+            echo "BOT_BINDING_CODE=$BOT_BINDING_CODE"
+            echo "MAX_WEBHOOK_URL=https://max-bot.mr17dom1.ru/webhook"
+            echo "DOM_ADMIN_URL=https://dom.lobanovsky.ru"
+            echo "IMAGE_TAG=$IMAGE_TAG"
+          } > .env.deploy
+          cp docker-compose.yml docker-compose.yml.deploy
+      - uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.DEPLOY_HOST_IP }}
+          username: ${{ secrets.DEPLOY_HOST_USERNAME }}
+          port: ${{ secrets.DEPLOY_HOST_PORT }}
+          key: ${{ secrets.DEPLOY_HOST_KEY }}
+          source: .env.deploy,docker-compose.yml.deploy
+          target: /home/mr17dom1/projects/dom/dom-max-bot
+      - uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.DEPLOY_HOST_IP }}
+          username: ${{ secrets.DEPLOY_HOST_USERNAME }}
+          port: ${{ secrets.DEPLOY_HOST_PORT }}
+          key: ${{ secrets.DEPLOY_HOST_KEY }}
+          script: |
+            set -eu
+            cd /home/mr17dom1/projects/dom/dom-max-bot
+            docker network inspect dom-network >/dev/null
+            docker network inspect housekpr-network >/dev/null
+            mkdir -p data
+            chmod 700 data
+            mv .env.deploy .env
+            chmod 600 .env
+            mv docker-compose.yml.deploy docker-compose.yml
+            docker compose pull bot
+            docker compose up -d bot
+            for attempt in $(seq 1 30); do
+              if docker compose exec -T bot wget -q -O- http://127.0.0.1:8080/healthz >/dev/null; then exit 0; fi
+              sleep 2
+            done
+            docker compose logs --tail 50 bot
+            exit 1

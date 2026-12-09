@@ -1,0 +1,35 @@
+name: dom-max-bot
+
+services:
+  bot:
+    image: ghcr.io/lobanovsky/dom-max-bot:${IMAGE_TAG:-latest}
+    container_name: dom-max-bot
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HTTP_ADDR: :8080
+      BOT_STATE_FILE: /data/state.json
+    volumes:
+      - ${BOT_STATE_HOST_PATH:-./data}:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "1"
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: housekpr-network
+      traefik.http.routers.dom-max-bot.rule: Host(`max-bot.mr17dom1.ru`)
+      traefik.http.routers.dom-max-bot.entrypoints: https
+      traefik.http.routers.dom-max-bot.tls.certresolver: letsEncrypt
+      traefik.http.routers.dom-max-bot.service: dom-max-bot
+      traefik.http.services.dom-max-bot.loadbalancer.server.port: "8080"
+    networks:
+      - dom-network
+      - housekpr-network
+
+networks:
+  dom-network:
+    external: true
+  housekpr-network:
+    external: true
