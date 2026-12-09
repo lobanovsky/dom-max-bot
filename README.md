@@ -37,3 +37,5 @@ Workflow проверяет форматирование, `go vet`, собира
 Не добавляйте токены, коды и пользовательские данные в Git.
 
 Для локальной работы секреты лежат в `private/.env`, параметры Actions-деплоя — в `private/deploy.env`, приватный SSH-ключ — в `private/deploy_key`. Каталог `private/` исключён и из Git, и из Docker build context. Production-деплой читает значения из GitHub Secrets.
+
+Образ добавляет в системное хранилище Russian Trusted Root CA и Russian Trusted Sub CA, чтобы Go-клиент мог проверять TLS-сертификат API MAX. Сертификаты скачаны с официального источника [gu-st.ru](https://gu-st.ru/content/lending/).
