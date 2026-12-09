@@ -55,7 +55,7 @@ jobs:
 
   deploy:
     name: Деплой на Ubuntu
-    if: github.event_name == 'push' && vars.DOM_MAX_BOT_DEPLOY_ENABLED == 'true'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.DOM_MAX_BOT_DEPLOY_ENABLED == 'true'
     needs: publish
     runs-on: ubuntu-latest
     concurrency:
