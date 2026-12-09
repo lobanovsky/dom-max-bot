@@ -2,5 +2,6 @@
 .github
 .env
 .env.*
+private
 data
 *.log

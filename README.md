@@ -35,3 +35,5 @@ Workflow проверяет форматирование, `go vet`, собира
 В `dom-backend` установите тот же `BOT_INTERNAL_TOKEN` и задайте `BOT_NOTIFICATION_URL=http://dom-max-bot:8080/internal/notifications`. До настройки этих параметров backend сохраняет заявки без попыток отправки MAX-уведомлений.
 
 Не добавляйте токены, коды и пользовательские данные в Git.
+
+Для локальной работы секреты лежат в `private/.env`, параметры Actions-деплоя — в `private/deploy.env`, приватный SSH-ключ — в `private/deploy_key`. Каталог `private/` исключён и из Git, и из Docker build context. Production-деплой читает значения из GitHub Secrets.

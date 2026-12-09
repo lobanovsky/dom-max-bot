@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+private/
 data/
 /dom-max-bot
 /maxbot
