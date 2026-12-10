@@ -366,7 +366,8 @@ func formatNotification(baseURL, eventType string, data notificationData) string
 	if data.Description != "" {
 		lines = append(lines, notificationField("Описание", compact(data.Description, 360)))
 	}
-	lines = append(lines, "Открыть в админке: "+html.EscapeString(strings.TrimRight(baseURL, "/")+requestPath))
+	adminURL := html.EscapeString(strings.TrimRight(baseURL, "/") + requestPath)
+	lines = append(lines, `<a href="`+adminURL+`">Открыть в админке</a>`)
 	return strings.Join(lines, "\n")
 }
 
