@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"html"
 	"io"
 	"log/slog"
 	"net/http"
@@ -46,6 +47,7 @@ type notificationData struct {
 	Description   string   `json:"description"`
 	Urgent        bool     `json:"urgent"`
 	Zone          string   `json:"zone"`
+	Vehicles      []string `json:"vehicles"`
 }
 
 type savedState struct {
@@ -122,7 +124,7 @@ func main() {
 			message := formatNotification(cfg.domURL, item.Type, data)
 			work, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 			defer cancel()
-			_, err := api.Messages.Send(work, maxbot.NewMessage().SetUser(userID).SetText(message).SetDisableLinkPreview(true))
+			_, err := api.Messages.Send(work, maxbot.NewMessage().SetUser(userID).SetText(message).SetFormat(model.FormatHTML).SetDisableLinkPreview(true))
 			return err
 		}); err != nil {
 			log.Warn("не удалось отправить уведомление MAX", "event_id", item.ID, "err", err)
@@ -333,36 +335,43 @@ func formatNotification(baseURL, eventType string, data notificationData) string
 	title := "Новая заявка от жителя"
 	if eventType == "gate_request" {
 		requestPath = "/gate-access"
-		title = "Новая заявка на доступ во двор и паркинг"
+		title = "Новая заявка на доступ"
 	}
 	if data.Urgent {
 		title = "СРОЧНО · " + title
 	}
 	lines := []string{title, "Заявка № " + itoa(data.RequestID)}
 	if data.ResidentName != "" {
-		lines = append(lines, "Житель: "+compact(data.ResidentName, 100))
+		lines = append(lines, notificationField("Житель", compact(data.ResidentName, 100)))
 	}
 	if data.RecipientName != "" {
-		lines = append(lines, "Для: "+compact(data.RecipientName, 100))
+		lines = append(lines, notificationField("Для", compact(data.RecipientName, 100)))
 	}
 	if len(data.Premises) > 0 {
-		lines = append(lines, "Объект: "+compact(strings.Join(data.Premises, ", "), 240))
+		lines = append(lines, notificationField("Объект", compact(strings.Join(data.Premises, ", "), 240)))
 	}
 	if data.Zone != "" {
 		zone := data.Zone
 		switch data.Zone {
 		case "courtyard":
-			zone = "двор"
+			zone = "Двор"
 		case "parking":
-			zone = "паркинг"
+			zone = "Паркинг"
 		}
-		lines = append(lines, "Зона: "+zone)
+		lines = append(lines, notificationField("Зона", zone))
+	}
+	if len(data.Vehicles) > 0 {
+		lines = append(lines, notificationField("Автомобили", compact(strings.Join(data.Vehicles, ", "), 240)))
 	}
 	if data.Description != "" {
-		lines = append(lines, "Описание: "+compact(data.Description, 360))
+		lines = append(lines, notificationField("Описание", compact(data.Description, 360)))
 	}
-	lines = append(lines, "Открыть в админке: "+strings.TrimRight(baseURL, "/")+requestPath)
+	lines = append(lines, "Открыть в админке: "+html.EscapeString(strings.TrimRight(baseURL, "/")+requestPath))
 	return strings.Join(lines, "\n")
+}
+
+func notificationField(label, value string) string {
+	return "<b>" + html.EscapeString(label) + ":</b> " + html.EscapeString(value)
 }
 
 func compact(value string, limit int) string {
