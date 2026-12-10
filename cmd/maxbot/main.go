@@ -349,7 +349,14 @@ func formatNotification(baseURL, eventType string, data notificationData) string
 		lines = append(lines, "Объект: "+compact(strings.Join(data.Premises, ", "), 240))
 	}
 	if data.Zone != "" {
-		lines = append(lines, "Зона: "+data.Zone)
+		zone := data.Zone
+		switch data.Zone {
+		case "courtyard":
+			zone = "двор"
+		case "parking":
+			zone = "паркинг"
+		}
+		lines = append(lines, "Зона: "+zone)
 	}
 	if data.Description != "" {
 		lines = append(lines, "Описание: "+compact(data.Description, 360))
