@@ -40,14 +40,16 @@ type notification struct {
 }
 
 type notificationData struct {
-	RequestID     int64    `json:"request_id"`
-	ResidentName  string   `json:"resident_name"`
-	RecipientName string   `json:"recipient_name"`
-	Premises      []string `json:"premises"`
-	Description   string   `json:"description"`
-	Urgent        bool     `json:"urgent"`
-	Zone          string   `json:"zone"`
-	Vehicles      []string `json:"vehicles"`
+	AnnouncementID int64    `json:"announcement_id"`
+	Title          string   `json:"title"`
+	RequestID      int64    `json:"request_id"`
+	ResidentName   string   `json:"resident_name"`
+	RecipientName  string   `json:"recipient_name"`
+	Premises       []string `json:"premises"`
+	Description    string   `json:"description"`
+	Urgent         bool     `json:"urgent"`
+	Zone           string   `json:"zone"`
+	Vehicles       []string `json:"vehicles"`
 }
 
 type savedState struct {
@@ -341,6 +343,10 @@ func formatNotification(baseURL, eventType string, data notificationData) string
 		title = "СРОЧНО · " + title
 	}
 	lines := []string{title, "Заявка № " + itoa(data.RequestID)}
+	if eventType == "resident_announcement" {
+		requestPath = "/resident-announcements"
+		lines = []string{"Новое объявление № " + itoa(data.AnnouncementID), notificationField("Заголовок", compact(data.Title, 100))}
+	}
 	if data.ResidentName != "" {
 		lines = append(lines, notificationField("Житель", compact(data.ResidentName, 100)))
 	}
